@@ -9,11 +9,24 @@ Every method here is BLOCKING (network I/O): HA must run them in its
 executor, never directly in the event loop.
 """
 
+import json
 from typing import Any
 
 import tinytuya
 
 TIMEOUT = 5  # seconds
+
+# Data point holding the measurements, as a JSON string (see findings/DEPOW.md):
+# {"L1":[V*10, A*10, kW*10], "L2":..., "L3":..., "t": °C*10, "p": kW*10, "d": s, "e": kWh*10}
+DP_METRICS = "102"
+
+
+def parse_temperature(dps: dict[str, Any]) -> float | None:
+    """Charger temperature in °C, or None if the DP is missing or malformed."""
+    try:
+        return json.loads(dps[DP_METRICS])["t"] / 10
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 class DepowError(Exception):
