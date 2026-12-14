@@ -1,9 +1,9 @@
-"""Constantes partagées par les fichiers de l'intégration."""
+"""Constants shared by the integration's files."""
 
 DOMAIN = "depow"
 
-# Clés des valeurs enregistrées dans la config entry (entry.data).
-# CONF_HOST existe déjà dans homeassistant.const : on le réutilise.
+# Keys of the values stored in the config entry (entry.data).
+# CONF_HOST already exists in homeassistant.const: we reuse it.
 CONF_DEVICE_ID = "device_id"
 CONF_LOCAL_KEY = "local_key"
 CONF_PROTOCOL_VERSION = "protocol_version"

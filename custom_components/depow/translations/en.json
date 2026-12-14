@@ -18,6 +18,11 @@
         }
       }
     },
+    "error": {
+      "cannot_connect": "Cannot reach the device. Check the IP address and that nothing else is connected to it.",
+      "invalid_auth": "The device answers but rejects the local key or the protocol version.",
+      "unknown": "Unexpected error, see the logs."
+    },
     "abort": {
       "already_configured": "This device is already configured."
     }

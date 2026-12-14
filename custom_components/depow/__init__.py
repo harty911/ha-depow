@@ -1,7 +1,57 @@
-"""Intégration Depow.
+"""Depow integration: start and stop a config entry."""
 
-Étape 2 : plus de async_setup ni de ligne `depow:` dans configuration.yaml.
-L'intégration se configure depuis l'interface (config flow), et HA la charge
-quand une config entry existe. Ce fichier est vide pour l'instant : à quoi
-ressemble une entry que HA ne sait pas démarrer ? Réponse à l'étape 3.
-"""
+import logging
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+
+from .api import CannotConnect, DepowClient, InvalidAuth
+from .const import CONF_DEVICE_ID, CONF_LOCAL_KEY, CONF_PROTOCOL_VERSION
+
+_LOGGER = logging.getLogger(__name__)
+
+# Typed entry: entry.runtime_data is a DepowClient (helps the editor and type checkers)
+type DepowConfigEntry = ConfigEntry[DepowClient]
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: DepowConfigEntry) -> bool:
+    """Start ONE entry (one charger).
+
+    HA calls it at every startup, for each stored entry, and right after
+    the config flow creates a new entry.
+    `entry.data` holds what the form saved.
+    """
+    client = DepowClient(
+        entry.data[CONF_HOST],
+        entry.data[CONF_DEVICE_ID],
+        entry.data[CONF_LOCAL_KEY],
+        entry.data[CONF_PROTOCOL_VERSION],
+    )
+    try:
+        status = await hass.async_add_executor_job(client.get_status)
+    except CannotConnect as err:
+        # Temporary problem: HA will retry later by itself (state SETUP_RETRY)
+        raise ConfigEntryNotReady(f"Charger {entry.data[CONF_HOST]} not reachable: {err}") from err
+    except InvalidAuth as err:
+        # Permanent problem: no retry (state SETUP_ERROR). Step 10 will offer a fix.
+        raise ConfigEntryError(f"Wrong local key or protocol version: {err}") from err
+
+    _LOGGER.debug("First status of '%s': %s", entry.title, status)
+
+    # Keep the client for the platforms (next steps) and for unload
+    entry.runtime_data = client
+    _LOGGER.info("Entry '%s' set up: device %s at %s", entry.title, entry.data[CONF_DEVICE_ID], entry.data[CONF_HOST])
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: DepowConfigEntry) -> bool:
+    """Stop ONE entry: must undo everything async_setup_entry did.
+
+    HA calls it when the entry is reloaded, disabled or deleted.
+    Without this function, HA cannot reload the entry without a restart.
+    """
+    await hass.async_add_executor_job(entry.runtime_data.close)
+    _LOGGER.info("Entry '%s' unloaded", entry.title)
+    return True

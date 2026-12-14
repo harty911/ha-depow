@@ -1,9 +1,9 @@
-# Configuration de l'instance de développement
+# Development instance configuration
 
-# Les intégrations de base de HA (interface, historique, etc.)
+# HA's base integrations (frontend, history, etc.)
 default_config:
 
-# Journaux : tout en warning, sauf notre intégration en debug
+# Logs: everything at warning, except our integration at debug
 logger:
   default: warning
   logs:

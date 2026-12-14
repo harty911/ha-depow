@@ -18,6 +18,11 @@
         }
       }
     },
+    "error": {
+      "cannot_connect": "Impossible de joindre l'appareil. Vérifiez l'adresse IP et qu'aucun autre programme n'y est connecté.",
+      "invalid_auth": "L'appareil répond mais refuse la local key ou la version du protocole.",
+      "unknown": "Erreur inattendue, voir les journaux."
+    },
     "abort": {
       "already_configured": "Cet appareil est déjà configuré."
     }

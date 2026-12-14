@@ -1,5 +1,6 @@
-"""Config flow : l'assistant « Ajouter une intégration » de l'interface."""
+"""Config flow: the UI's "Add integration" wizard."""
 
+import logging
 from typing import Any
 
 import voluptuous as vol
@@ -15,6 +16,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+from .api import CannotConnect, DepowClient, InvalidAuth
 from .const import (
     CONF_DEVICE_ID,
     CONF_LOCAL_KEY,
@@ -24,7 +26,9 @@ from .const import (
     PROTOCOL_VERSIONS,
 )
 
-# Le formulaire : chaque clé est un champ, le selector choisit le widget affiché.
+_LOGGER = logging.getLogger(__name__)
+
+# The form: each key is a field, the selector picks the widget shown.
 USER_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HOST): str,
@@ -38,27 +42,53 @@ USER_SCHEMA = vol.Schema(
 
 
 class DepowConfigFlow(ConfigFlow, domain=DOMAIN):
-    """`domain=DOMAIN` relie cette classe à notre intégration.
+    """`domain=DOMAIN` links this class to our integration.
 
-    HA crée une instance de cette classe chaque fois que quelqu'un ouvre
-    l'assistant, et la jette à la fin.
+    HA creates an instance of this class each time someone opens
+    the wizard, and drops it at the end.
     """
 
-    VERSION = 1  # version du format de entry.data (sert aux migrations futures)
+    VERSION = 1  # version of the entry.data format (used by future migrations)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Étape « user » : celle que HA lance quand on clique sur Ajouter.
+        """The "user" step: the one HA starts when you click Add.
 
-        Appelée deux fois :
-        1. user_input=None  -> on affiche le formulaire ;
-        2. user_input=dict  -> l'utilisateur a validé, on crée l'entry.
+        Called twice:
+        1. user_input=None  -> show the form;
+        2. user_input=dict  -> the user submitted, check it, create the entry.
         """
+        errors: dict[str, str] = {}
+
         if user_input is not None:
-            # Identifiant stable de l'appareil : interdit d'ajouter deux fois la même borne
+            # Stable device identifier: prevents adding the same charger twice
             await self.async_set_unique_id(user_input[CONF_DEVICE_ID])
             self._abort_if_unique_id_configured()
 
-            # Pas encore de vérification de connexion : ce sera l'étape 4.
-            return self.async_create_entry(title="Borne Depow", data=user_input)
+            # Check that we can really talk to the charger before saving anything.
+            client = DepowClient(
+                user_input[CONF_HOST],
+                user_input[CONF_DEVICE_ID],
+                user_input[CONF_LOCAL_KEY],
+                user_input[CONF_PROTOCOL_VERSION],
+            )
+            try:
+                # get_status() blocks: run it in HA's thread pool (the executor)
+                await self.hass.async_add_executor_job(client.get_status)
+            except CannotConnect:
+                errors["base"] = "cannot_connect"
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except Exception:
+                _LOGGER.exception("Unexpected error while testing the connection")
+                errors["base"] = "unknown"
+            else:
+                return self.async_create_entry(title="Depow charger", data=user_input)
+            finally:
+                await self.hass.async_add_executor_job(client.close)
 
-        return self.async_show_form(step_id="user", data_schema=USER_SCHEMA)
+        # First display, or display again with the errors and what the user typed
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            errors=errors,
+        )
