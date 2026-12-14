@@ -21,12 +21,14 @@ TIMEOUT = 5  # seconds
 DP_METRICS = "102"
 
 
-def parse_temperature(dps: dict[str, Any]) -> float | None:
-    """Charger temperature in °C, or None if the DP is missing or malformed."""
+def parse_metrics(dps: dict[str, Any]) -> dict[str, float]:
+    """Decode DP 102 into real units. Missing values are left out."""
     try:
-        return json.loads(dps[DP_METRICS])["t"] / 10
+        raw = json.loads(dps[DP_METRICS])
     except (KeyError, TypeError, ValueError):
-        return None
+        return {}
+    scales = {"t": ("temperature", 0.1), "p": ("power", 0.1)}  # °C, kW
+    return {name: raw[key] * scale for key, (name, scale) in scales.items() if isinstance(raw.get(key), (int, float))}
 
 
 class DepowError(Exception):
