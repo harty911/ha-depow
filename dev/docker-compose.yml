@@ -1,0 +1,14 @@
+# Home Assistant de développement : http://localhost:8123
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: ha-depow-dev
+    volumes:
+      # Toute la configuration de HA (créée au premier démarrage)
+      - ./config:/config
+      # Notre intégration, montée telle quelle : on édite ici, HA voit le fichier
+      - ../custom_components/depow:/config/custom_components/depow
+    ports:
+      - "8123:8123"
+    environment:
+      - TZ=Europe/Paris

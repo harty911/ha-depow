@@ -1,0 +1,16 @@
+# Secrets des findings (local key, identifiants Tuya)
+findings/tinytuya.json
+findings/devices.json
+findings/snapshot.json
+findings/tuya-raw.json
+findings/monitor_log.jsonl
+
+# Instance HA de développement : seul configuration.yaml est versionné
+dev/config/*
+!dev/config/configuration.yaml
+
+__pycache__/
+*.pyc
+
+TUTO.md
+findings/

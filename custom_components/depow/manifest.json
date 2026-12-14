@@ -1,0 +1,11 @@
+{
+  "domain": "depow",
+  "name": "Depow",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/your-account/ha-depow",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "0.0.2"
+}

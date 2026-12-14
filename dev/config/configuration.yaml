@@ -1,0 +1,10 @@
+# Configuration de l'instance de développement
+
+# Les intégrations de base de HA (interface, historique, etc.)
+default_config:
+
+# Journaux : tout en warning, sauf notre intégration en debug
+logger:
+  default: warning
+  logs:
+    custom_components.depow: debug

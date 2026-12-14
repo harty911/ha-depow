@@ -1,0 +1,25 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ajouter un appareil Depow",
+        "description": "L'appareil est piloté en local. Il doit déjà être appairé avec l'application Smart Life.",
+        "data": {
+          "host": "Adresse IP",
+          "device_id": "Device ID Tuya",
+          "local_key": "Local key",
+          "protocol_version": "Version du protocole"
+        },
+        "data_description": {
+          "host": "Fixez l'adresse IP de l'appareil (bail DHCP) sur votre box ou votre routeur.",
+          "device_id": "Donné par `python -m tinytuya scan`.",
+          "local_key": "16 caractères, donnée par `python -m tinytuya wizard` (devices.json).",
+          "protocol_version": "3.5 pour la borne Depow."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Cet appareil est déjà configuré."
+    }
+  }
+}

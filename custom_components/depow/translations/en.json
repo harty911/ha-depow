@@ -1,0 +1,25 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Depow device",
+        "description": "The device is controlled locally. It must already be paired with the Smart Life app.",
+        "data": {
+          "host": "IP address",
+          "device_id": "Tuya device ID",
+          "local_key": "Local key",
+          "protocol_version": "Protocol version"
+        },
+        "data_description": {
+          "host": "Give the device a fixed IP address (DHCP reservation) in your router.",
+          "device_id": "Shown by `python -m tinytuya scan`.",
+          "local_key": "16 characters, given by `python -m tinytuya wizard` (devices.json).",
+          "protocol_version": "3.5 for the Depow charger."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This device is already configured."
+    }
+  }
+}
