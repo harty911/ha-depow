@@ -26,5 +26,34 @@
     "abort": {
       "already_configured": "Cet appareil est déjà configuré."
     }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Statut",
+        "state": {
+          "sleep": "En veille",
+          "idle": "Inactive",
+          "idleins": "Véhicule branché",
+          "working": "En charge",
+          "wait": "En attente de la plage horaire",
+          "errorpause": "En pause (erreur)",
+          "pause": "En pause",
+          "stop": "Arrêtée",
+          "empty": "Vide"
+        }
+      },
+      "voltage_l1": {
+        "name": "Tension L1"
+      },
+      "current_l1": {
+        "name": "Courant L1"
+      }
+    },
+    "binary_sensor": {
+      "vehicle_connected": {
+        "name": "Véhicule branché"
+      }
+    }
   }
 }

@@ -12,7 +12,7 @@ from .coordinator import DepowConfigEntry, DepowCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 # The entity types we provide: one file per platform (sensor.py, ...)
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DepowConfigEntry) -> bool:

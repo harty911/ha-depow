@@ -1,0 +1,21 @@
+{
+  "entity": {
+    "sensor": {
+      "status": {
+        "default": "mdi:ev-station",
+        "state": {
+          "working": "mdi:battery-charging",
+          "wait": "mdi:timer-sand",
+          "pause": "mdi:pause-circle",
+          "errorpause": "mdi:alert-circle",
+          "sleep": "mdi:sleep"
+        }
+      }
+    },
+    "binary_sensor": {
+      "vehicle_connected": {
+        "default": "mdi:ev-plug-type2"
+      }
+    }
+  }
+}

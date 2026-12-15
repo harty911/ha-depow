@@ -33,6 +33,10 @@ MIN_BACKOFF, MAX_BACKOFF = 5, 60  # seconds before reconnecting, doubled on each
 # Data point holding the measurements, as a JSON string (see findings/DEPOW.md):
 # {"L1":[V*10, A*10, kW*10], "L2":..., "L3":..., "t": °C*10, "p": kW*10, "d": s, "e": kWh*10}
 DP_METRICS = "102"
+# Readable state of the charger
+DP_STATUS = "109"
+STATUSES = ["sleep", "idle", "idleins", "working", "wait", "errorpause", "pause", "stop", "empty"]
+VEHICLE_CONNECTED_STATUSES = {"idleins", "working", "wait", "errorpause", "pause"}
 
 
 def parse_metrics(dps: dict[str, Any]) -> dict[str, float]:
@@ -41,8 +45,22 @@ def parse_metrics(dps: dict[str, Any]) -> dict[str, float]:
         raw = json.loads(dps[DP_METRICS])
     except (KeyError, TypeError, ValueError):
         return {}
-    scales = {"t": ("temperature", 0.1), "p": ("power", 0.1)}  # °C, kW
-    return {name: raw[key] * scale for key, (name, scale) in scales.items() if isinstance(raw.get(key), (int, float))}
+    values = {}
+    # Single values: key in the JSON -> (our name, scale)
+    for key, (name, scale) in {"t": ("temperature", 0.1), "p": ("power", 0.1), "e": ("energy", 0.1)}.items():
+        if isinstance(raw.get(key), (int, float)):
+            values[name] = raw[key] * scale  # °C, kW, kWh
+    # Phase 1: [voltage, current, power], in 0.1 units
+    if isinstance(raw.get("L1"), list) and len(raw["L1"]) == 3:
+        values["voltage_l1"] = raw["L1"][0] * 0.1  # V
+        values["current_l1"] = raw["L1"][1] * 0.1  # A
+    return values
+
+
+def parse_status(dps: dict[str, Any]) -> str | None:
+    """DP 109 in lower case ("working"...), or None if missing or unknown."""
+    status = str(dps.get(DP_STATUS, "")).lower()
+    return status if status in STATUSES else None
 
 
 class DepowError(Exception):

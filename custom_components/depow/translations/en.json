@@ -26,5 +26,34 @@
     "abort": {
       "already_configured": "This device is already configured."
     }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "sleep": "Sleeping",
+          "idle": "Idle",
+          "idleins": "Vehicle connected",
+          "working": "Charging",
+          "wait": "Waiting for schedule",
+          "errorpause": "Paused (error)",
+          "pause": "Paused",
+          "stop": "Stopped",
+          "empty": "Empty"
+        }
+      },
+      "voltage_l1": {
+        "name": "Voltage L1"
+      },
+      "current_l1": {
+        "name": "Current L1"
+      }
+    },
+    "binary_sensor": {
+      "vehicle_connected": {
+        "name": "Vehicle connected"
+      }
+    }
   }
 }
