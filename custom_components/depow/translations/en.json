@@ -1,9 +1,33 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Add a Depow device",
-        "description": "The device is controlled locally. It must already be paired with the Smart Life app.",
+        "description": "The device must already be paired with the Smart Life app.",
+        "menu_options": {
+          "scan": "Search the network",
+          "manual": "Enter the settings by hand"
+        }
+      },
+      "nothing_found": {
+        "title": "Nothing found",
+        "description": "No new Tuya device answered. Devices that are already configured are not listed.",
+        "menu_options": {
+          "scan": "Search again",
+          "manual": "Enter the settings by hand"
+        }
+      },
+      "pick_device": {
+        "title": "Choose the device",
+        "description": "Other Tuya devices on your network may be listed too.",
+        "data": {
+          "device_id": "Device"
+        }
+      },
+      "manual": {
+        "title": "Add a Depow device",
+        "description": "The device is controlled locally. If it was found by the search, only the local key is missing.",
         "data": {
           "host": "IP address",
           "device_id": "Tuya device ID",
@@ -13,8 +37,20 @@
         "data_description": {
           "host": "Give the device a fixed IP address (DHCP reservation) in your router.",
           "device_id": "Shown by `python -m tinytuya scan`.",
-          "local_key": "16 characters, given by `python -m tinytuya wizard` (devices.json).",
+          "local_key": "16 characters. Leave empty to get it from the Tuya cloud.",
           "protocol_version": "3.5 for the Depow charger."
+        }
+      },
+      "cloud": {
+        "title": "Get the local key from the Tuya cloud",
+        "description": "Enter the credentials of your project on iot.tuya.com, linked to your Smart Life account. They are used once and are not saved.",
+        "data": {
+          "region": "Data center",
+          "api_key": "Access ID",
+          "api_secret": "Access secret"
+        },
+        "data_description": {
+          "region": "The data center of your Tuya project."
         }
       },
       "reconfigure": {
@@ -36,17 +72,23 @@
           "local_key": "Local key"
         },
         "data_description": {
-          "local_key": "16 characters, given by `python -m tinytuya wizard` (devices.json)."
+          "local_key": "16 characters. Leave empty to get it from the Tuya cloud."
         }
       }
+    },
+    "progress": {
+      "scan": "Searching the network for a few seconds…"
     },
     "error": {
       "cannot_connect": "Cannot reach the device. Check the IP address and that nothing else is connected to it.",
       "invalid_auth": "The device answers but rejects the local key or the protocol version.",
-      "unknown": "Unexpected error, see the logs."
+      "unknown": "Unexpected error, see the logs.",
+      "cloud_error": "Tuya refused: {message}"
     },
     "abort": {
-      "already_configured": "This device is already configured."
+      "already_configured": "This device is already configured.",
+      "already_in_progress": "This device is already being configured.",
+      "not_depow_device": "This is not a Depow device."
     }
   },
   "entity": {
@@ -105,6 +147,19 @@
     },
     "charge_mode_unknown": {
       "message": "The charger has not sent its charging mode yet. Try again in a moment."
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "eu": "Central Europe",
+        "eu-w": "Western Europe",
+        "us": "Western America",
+        "us-e": "Eastern America",
+        "cn": "China",
+        "in": "India",
+        "sg": "Singapore"
+      }
     }
   }
 }

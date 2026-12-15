@@ -1,9 +1,33 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Ajouter un appareil Depow",
-        "description": "L'appareil est piloté en local. Il doit déjà être appairé avec l'application Smart Life.",
+        "description": "L'appareil doit déjà être appairé avec l'application Smart Life.",
+        "menu_options": {
+          "scan": "Chercher sur le réseau",
+          "manual": "Saisir les paramètres à la main"
+        }
+      },
+      "nothing_found": {
+        "title": "Rien trouvé",
+        "description": "Aucun nouvel appareil Tuya n'a répondu. Les appareils déjà configurés ne sont pas listés.",
+        "menu_options": {
+          "scan": "Chercher à nouveau",
+          "manual": "Saisir les paramètres à la main"
+        }
+      },
+      "pick_device": {
+        "title": "Choisir l'appareil",
+        "description": "D'autres appareils Tuya de votre réseau peuvent aussi apparaître.",
+        "data": {
+          "device_id": "Appareil"
+        }
+      },
+      "manual": {
+        "title": "Ajouter un appareil Depow",
+        "description": "L'appareil est piloté en local. S'il a été trouvé par la recherche, il ne manque que la local key.",
         "data": {
           "host": "Adresse IP",
           "device_id": "Device ID Tuya",
@@ -13,8 +37,20 @@
         "data_description": {
           "host": "Fixez l'adresse IP de l'appareil (bail DHCP) sur votre box ou votre routeur.",
           "device_id": "Donné par `python -m tinytuya scan`.",
-          "local_key": "16 caractères, donnée par `python -m tinytuya wizard` (devices.json).",
+          "local_key": "16 caractères. Laissez vide pour la récupérer depuis le cloud Tuya.",
           "protocol_version": "3.5 pour la borne Depow."
+        }
+      },
+      "cloud": {
+        "title": "Récupérer la local key depuis le cloud Tuya",
+        "description": "Saisissez les identifiants de votre projet sur iot.tuya.com, lié à votre compte Smart Life. Ils servent une seule fois et ne sont pas enregistrés.",
+        "data": {
+          "region": "Centre de données",
+          "api_key": "Access ID",
+          "api_secret": "Access secret"
+        },
+        "data_description": {
+          "region": "Le centre de données de votre projet Tuya."
         }
       },
       "reconfigure": {
@@ -36,17 +72,23 @@
           "local_key": "Local key"
         },
         "data_description": {
-          "local_key": "16 caractères, donnée par `python -m tinytuya wizard` (devices.json)."
+          "local_key": "16 caractères. Laissez vide pour la récupérer depuis le cloud Tuya."
         }
       }
+    },
+    "progress": {
+      "scan": "Recherche sur le réseau pendant quelques secondes…"
     },
     "error": {
       "cannot_connect": "Impossible de joindre l'appareil. Vérifiez l'adresse IP et qu'aucun autre programme n'y est connecté.",
       "invalid_auth": "L'appareil répond mais refuse la local key ou la version du protocole.",
-      "unknown": "Erreur inattendue, voir les journaux."
+      "unknown": "Erreur inattendue, voir les journaux.",
+      "cloud_error": "Refus de Tuya : {message}"
     },
     "abort": {
-      "already_configured": "Cet appareil est déjà configuré."
+      "already_configured": "Cet appareil est déjà configuré.",
+      "already_in_progress": "Cet appareil est déjà en cours de configuration.",
+      "not_depow_device": "Ce n'est pas un appareil Depow."
     }
   },
   "entity": {
@@ -105,6 +147,19 @@
     },
     "charge_mode_unknown": {
       "message": "La borne n'a pas encore envoyé son mode de charge. Réessayez dans un instant."
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "eu": "Europe centrale",
+        "eu-w": "Europe de l'Ouest",
+        "us": "Amérique de l'Ouest",
+        "us-e": "Amérique de l'Est",
+        "cn": "Chine",
+        "in": "Inde",
+        "sg": "Singapour"
+      }
     }
   }
 }

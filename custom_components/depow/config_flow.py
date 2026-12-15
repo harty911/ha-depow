@@ -1,14 +1,27 @@
-"""Config flow: the UI's "Add integration" wizard."""
+"""Config flow: the UI's "Add integration" wizard.
 
+    user (menu) -+- scan (spinner) -+- pick_device -+
+                 |                  +- nothing_found (menu: scan / manual)
+                 +- manual <------------------------+---- dhcp (HA saw the device)
+                      |
+                      +- no local key? -> cloud -+
+                      |                          |
+                    entry <----------------------+
+
+    reconfigure and reauth: for an entry that already exists
+"""
+
+import asyncio
 from collections.abc import Mapping
 import logging
 from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers.selector import (
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -16,8 +29,10 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from .api import CannotConnect, DepowClient, InvalidAuth
+from .cloud import REGIONS, CloudError, fetch_local_key
 from .const import (
     CONF_DEVICE_ID,
     CONF_LOCAL_KEY,
@@ -26,18 +41,24 @@ from .const import (
     DOMAIN,
     PROTOCOL_VERSIONS,
 )
+from .discovery import DiscoveredDevice, discover
 
 _LOGGER = logging.getLogger(__name__)
 
-LOCAL_KEY_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 VERSION_SELECTOR = SelectSelector(SelectSelectorConfig(options=PROTOCOL_VERSIONS, mode=SelectSelectorMode.DROPDOWN))
 
+# Only used by the "cloud" form, never saved in the entry
+CONF_REGION = "region"
+CONF_API_KEY = "api_key"
+CONF_API_SECRET = "api_secret"
+
 # One form per step: each key is a field, the selector picks the widget shown.
-USER_SCHEMA = vol.Schema(
+MANUAL_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_HOST): str,
         vol.Required(CONF_DEVICE_ID): str,
-        vol.Required(CONF_LOCAL_KEY): LOCAL_KEY_SELECTOR,
+        vol.Optional(CONF_LOCAL_KEY): PASSWORD_SELECTOR,  # empty: go to the "cloud" step
         vol.Required(CONF_PROTOCOL_VERSION, default=DEFAULT_PROTOCOL_VERSION): VERSION_SELECTOR,
     }
 )
@@ -48,7 +69,16 @@ RECONFIGURE_SCHEMA = vol.Schema(
         vol.Required(CONF_PROTOCOL_VERSION): VERSION_SELECTOR,
     }
 )
-REAUTH_SCHEMA = vol.Schema({vol.Required(CONF_LOCAL_KEY): LOCAL_KEY_SELECTOR})
+REAUTH_SCHEMA = vol.Schema({vol.Optional(CONF_LOCAL_KEY): PASSWORD_SELECTOR})
+CLOUD_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_REGION, default="eu"): SelectSelector(
+            SelectSelectorConfig(options=REGIONS, mode=SelectSelectorMode.DROPDOWN, translation_key="region")
+        ),
+        vol.Required(CONF_API_KEY): str,
+        vol.Required(CONF_API_SECRET): PASSWORD_SELECTOR,
+    }
+)
 
 
 class DepowConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -60,8 +90,79 @@ class DepowConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1  # version of the entry.data format (used by future migrations)
 
+    def __init__(self) -> None:
+        # What we remember from one step to the next
+        self._scan_task: asyncio.Task[list[DiscoveredDevice]] | None = None
+        self._devices: dict[str, DiscoveredDevice] = {}
+        self._suggested: dict[str, Any] = {}
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The "user" step: the one HA starts when you click Add.
+
+        A menu: HA calls the async_step_<name> of the chosen option.
+        """
+        return self.async_show_menu(step_id="user", menu_options=["scan", "manual"])
+
+    # --- Find the device on the network ---------------------------------------
+
+    async def async_step_scan(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show a spinner while the scan runs. HA calls us again when it is done."""
+        if self._scan_task is None:
+            self._scan_task = self.hass.async_create_task(discover())
+        if not self._scan_task.done():
+            return self.async_show_progress(step_id="scan", progress_action="scan", progress_task=self._scan_task)
+
+        configured = self._async_current_ids()
+        self._devices = {d.device_id: d for d in self._scan_task.result() if d.device_id not in configured}
+        self._scan_task = None
+        return self.async_show_progress_done(next_step_id="pick_device" if self._devices else "nothing_found")
+
+    async def async_step_nothing_found(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="nothing_found", menu_options=["scan", "manual"])
+
+    async def async_step_pick_device(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            self._suggest(self._devices[user_input[CONF_DEVICE_ID]])
+            return await self.async_step_manual()
+
+        # Depow devices first: other Tuya devices answer too
+        options = [
+            SelectOptionDict(value=d.device_id, label=f"{'Depow' if d.is_depow else 'Tuya'} - {d.host}")
+            for d in sorted(self._devices.values(), key=lambda d: not d.is_depow)
+        ]
+        selector = SelectSelector(SelectSelectorConfig(options=options, mode=SelectSelectorMode.LIST))
+        return self.async_show_form(
+            step_id="pick_device", data_schema=vol.Schema({vol.Required(CONF_DEVICE_ID): selector})
+        )
+
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        """Started by HA: a MAC address listed in manifest.json joined the network."""
+        # DHCP gives the IP address. The device ID comes from our own discovery.
+        devices = await discover(wanted_host=discovery_info.ip)
+        device = next((d for d in devices if d.host == discovery_info.ip and d.is_depow), None)
+        if device is None:
+            return self.async_abort(reason="not_depow_device")
+
+        await self.async_set_unique_id(device.device_id)
+        # Already configured, with another IP address? Update the entry: nothing to ask
+        self._abort_if_unique_id_configured(updates={CONF_HOST: device.host})
+
+        self._suggest(device)
+        self.context["title_placeholders"] = {"name": f"Depow ({device.host})"}
+        return await self.async_step_manual()
+
+    def _suggest(self, device: DiscoveredDevice) -> None:
+        """Fill the "manual" form with what we found: only the local key is missing."""
+        self._suggested = {
+            CONF_HOST: device.host,
+            CONF_DEVICE_ID: device.device_id,
+            CONF_PROTOCOL_VERSION: device.version,
+        }
+
+    # --- Create the entry -------------------------------------------------------
+
+    async def async_step_manual(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The full form, empty or filled by the discovery.
 
         Called twice:
         1. user_input=None  -> show the form;
@@ -71,8 +172,12 @@ class DepowConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             # Stable device identifier: prevents adding the same charger twice
-            await self.async_set_unique_id(user_input[CONF_DEVICE_ID])
+            await self.async_set_unique_id(user_input[CONF_DEVICE_ID], raise_on_progress=False)
             self._abort_if_unique_id_configured()
+
+            if not user_input.get(CONF_LOCAL_KEY):
+                self._suggested = user_input  # remember the rest of the form
+                return await self.async_step_cloud()
 
             errors = await self._async_test(user_input)
             if not errors:
@@ -80,10 +185,42 @@ class DepowConfigFlow(ConfigFlow, domain=DOMAIN):
 
         # First display, or display again with the errors and what the user typed
         return self.async_show_form(
-            step_id="user",
-            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            step_id="manual",
+            data_schema=self.add_suggested_values_to_schema(MANUAL_SCHEMA, user_input or self._suggested),
             errors=errors,
         )
+
+    async def async_step_cloud(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Get the local key from the Tuya cloud, then resume where we were."""
+        errors: dict[str, str] = {}
+        message = ""
+
+        if user_input is not None:
+            try:
+                local_key = await self.hass.async_add_executor_job(
+                    fetch_local_key,
+                    user_input[CONF_REGION],
+                    user_input[CONF_API_KEY],
+                    user_input[CONF_API_SECRET],
+                    self._suggested[CONF_DEVICE_ID],
+                )
+            except CloudError as err:
+                errors["base"] = "cloud_error"
+                message = str(err)
+            else:
+                # As if the user had typed the key in the previous form
+                if self.source == SOURCE_REAUTH:
+                    return await self.async_step_reauth_confirm({CONF_LOCAL_KEY: local_key})
+                return await self.async_step_manual({**self._suggested, CONF_LOCAL_KEY: local_key})
+
+        return self.async_show_form(
+            step_id="cloud",
+            data_schema=self.add_suggested_values_to_schema(CLOUD_SCHEMA, user_input),
+            errors=errors,
+            description_placeholders={"message": message},  # used by the text of cloud_error
+        )
+
+    # --- Maintain an existing entry ----------------------------------------------
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The user chose "Reconfigure" in the entry's menu."""
@@ -113,6 +250,10 @@ class DepowConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            if not user_input.get(CONF_LOCAL_KEY):
+                self._suggested = dict(entry.data)
+                return await self.async_step_cloud()
+
             errors = await self._async_test({**entry.data, **user_input})
             if not errors:
                 return self.async_update_reload_and_abort(entry, data_updates=user_input)
