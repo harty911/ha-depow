@@ -5,16 +5,30 @@ HA asks integrations to keep protocol code out of the integration
 (ideally in a PyPI package). Keeping it separate makes the split visible,
 and lets you try it with a plain Python script.
 
-Every method here is BLOCKING (network I/O): HA must run them in its
-executor, never directly in the event loop.
+tinytuya is BLOCKING (network I/O). Two ways to use this client:
+- get_status(): one blocking read, HA runs it in its executor;
+- start() / stop(): a background thread keeps a connection open and
+  calls on_dps() each time the charger pushes new values.
 """
 
+from collections.abc import Callable
 import json
+import logging
+import threading
+import time
 from typing import Any
 
 import tinytuya
 
-TIMEOUT = 5  # seconds
+_LOGGER = logging.getLogger(__name__)
+
+TIMEOUT = 5  # seconds, to connect and to read a status
+# Seconds receive() waits when nothing is pushed (a push wakes it at once).
+# Also the max delay for stop() to be noticed: keep it well under HEARTBEAT_INTERVAL.
+RECEIVE_TIMEOUT = 2
+HEARTBEAT_INTERVAL = 10  # seconds, keeps the connection alive
+STATUS_INTERVAL = 300  # seconds, full status now and then, in case a push was missed
+MIN_BACKOFF, MAX_BACKOFF = 5, 60  # seconds before reconnecting, doubled on each failure
 
 # Data point holding the measurements, as a JSON string (see findings/DEPOW.md):
 # {"L1":[V*10, A*10, kW*10], "L2":..., "L3":..., "t": °C*10, "p": kW*10, "d": s, "e": kWh*10}
@@ -43,27 +57,106 @@ class InvalidAuth(DepowError):
     """The charger answers, but the local key or protocol version is wrong."""
 
 
+def _check(result: Any) -> dict[str, Any]:
+    """tinytuya does not raise: it returns errors as {"Err": code, "Error": text}."""
+    if not isinstance(result, dict):
+        raise CannotConnect("No response from the charger")
+    if "Err" in result:
+        message = f"{result.get('Error')} (code {result['Err']})"
+        if str(result["Err"]) == str(tinytuya.ERR_KEY_OR_VER):
+            raise InvalidAuth(message)
+        raise CannotConnect(message)
+    return result
+
+
 class DepowClient:
     """One charger, reached on the local network."""
 
     def __init__(self, host: str, device_id: str, local_key: str, version: str) -> None:
-        self._device = tinytuya.Device(device_id, host, local_key, version=float(version))
-        self._device.set_socketTimeout(TIMEOUT)
-        self._device.set_socketRetryLimit(1)
+        self._args = (device_id, host, local_key, float(version))
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def _new_device(self, persistent: bool) -> tinytuya.Device:
+        device = tinytuya.Device(*self._args[:3], version=self._args[3])
+        device.set_socketTimeout(TIMEOUT)
+        device.set_socketRetryLimit(1)
+        device.set_socketPersistent(persistent)
+        return device
+
+    # --- One-shot read --------------------------------------------------------
 
     def get_status(self) -> dict[str, Any]:
-        """Read all data points (DPs) once. Blocking."""
-        result = self._device.status()
-        # tinytuya does not raise: it returns errors as {"Err": code, "Error": text}
-        if not isinstance(result, dict):
-            raise CannotConnect("No response from the charger")
-        if "Err" in result:
-            message = f"{result.get('Error')} (code {result['Err']})"
-            if str(result["Err"]) == str(tinytuya.ERR_KEY_OR_VER):
-                raise InvalidAuth(message)
-            raise CannotConnect(message)
-        return result.get("dps", {})
+        """Read all data points (DPs) once, then disconnect. Blocking."""
+        device = self._new_device(persistent=False)
+        try:
+            return _check(device.status()).get("dps", {})
+        finally:
+            device.close()
 
-    def close(self) -> None:
-        """Close the socket, if any."""
-        self._device.close()
+    # --- Push: a thread that keeps the connection open -------------------------
+
+    def start(
+        self,
+        on_dps: Callable[[dict[str, Any]], None],
+        on_error: Callable[[DepowError], None],
+    ) -> None:
+        """Start the thread. Both callbacks are called FROM THAT THREAD."""
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, args=(on_dps, on_error), name="depow", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        """Ask the thread to stop and wait for it. Blocking (up to a few seconds)."""
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=TIMEOUT * 2)
+            self._thread = None
+
+    def _run(self, on_dps: Callable, on_error: Callable) -> None:
+        """Connect, listen, and reconnect after a failure, until stop()."""
+        backoff = MIN_BACKOFF
+        while not self._stop.is_set():
+            device = self._new_device(persistent=True)
+            try:
+                # First a full status: it tells us the connection works
+                on_dps(_check(device.status()).get("dps", {}))
+                backoff = MIN_BACKOFF
+                self._listen(device, on_dps)
+            except InvalidAuth as err:
+                on_error(err)
+                return  # reconnecting cannot help: a new key is needed
+            except CannotConnect as err:
+                _LOGGER.debug("Connection lost: %s", err)
+                on_error(err)
+            finally:
+                device.close()
+            # Wait before reconnecting, but wake up at once if stop() is called
+            self._stop.wait(backoff)
+            backoff = min(backoff * 2, MAX_BACKOFF)
+
+    def _listen(self, device: tinytuya.Device, on_dps: Callable) -> None:
+        """Wait for what the charger pushes, until stop() or an error."""
+        _LOGGER.debug("Connected to %s, listening", self._args[1])
+        device.set_socketTimeout(RECEIVE_TIMEOUT)
+        last_status = last_heartbeat = time.monotonic()
+
+        while not self._stop.is_set():
+            message = device.receive()  # None after RECEIVE_TIMEOUT if nothing came
+            if message:
+                if str(message.get("Err")) in (str(tinytuya.ERR_PAYLOAD), str(tinytuya.ERR_JSON)):
+                    _LOGGER.debug("Ignoring an unreadable message: %s", message)
+                    continue
+                dps = _check(message).get("dps")
+                if dps:
+                    _LOGGER.debug("Pushed: %s", dps)
+                    on_dps(dps)  # only the DPs that changed
+
+            # With nowait=True, these return None, or an error if the send failed
+            now = time.monotonic()
+            if now - last_status >= STATUS_INTERVAL:
+                _check(device.status(nowait=True) or {})  # the answer arrives through receive()
+                last_status = last_heartbeat = now
+            elif now - last_heartbeat >= HEARTBEAT_INTERVAL:
+                _check(device.heartbeat(nowait=True) or {})
+                last_heartbeat = now

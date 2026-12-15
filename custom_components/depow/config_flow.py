@@ -83,8 +83,6 @@ class DepowConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "unknown"
             else:
                 return self.async_create_entry(title="Depow charger", data=user_input)
-            finally:
-                await self.hass.async_add_executor_job(client.close)
 
         # First display, or display again with the errors and what the user typed
         return self.async_show_form(

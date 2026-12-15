@@ -35,8 +35,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: DepowConfigEntry) -> boo
     await coordinator.async_config_entry_first_refresh()
     _LOGGER.debug("First status of '%s': %s", entry.title, coordinator.data)
 
-    # Keep the coordinator for the platforms and for unload
+    # Keep the coordinator for the platforms
     entry.runtime_data = coordinator
+
+    # Now keep a connection open, to receive what the charger pushes.
+    # async_on_unload: HA calls async_stop when the entry unloads, and also
+    # if something below fails, so the thread can never be left running.
+    coordinator.start()
+    entry.async_on_unload(coordinator.async_stop)
 
     # Hand the entry to each platform: HA calls async_setup_entry() in sensor.py
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -50,12 +56,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: DepowConfigEntry) -> bo
 
     HA calls it when the entry is reloaded, disabled or deleted.
     Without this function, HA cannot reload the entry without a restart.
-    The coordinator's timer stops by itself when the entry unloads.
+    The client's thread is stopped afterwards, by the async_on_unload callback.
     """
-    # First remove the entities...
-    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        return False
-    # ...then close the connection they were using
-    await hass.async_add_executor_job(entry.runtime_data.client.close)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     _LOGGER.info("Entry '%s' unloaded", entry.title)
-    return True
+    return unloaded
