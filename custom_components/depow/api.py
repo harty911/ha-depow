@@ -8,12 +8,14 @@ and lets you try it with a plain Python script.
 tinytuya is BLOCKING (network I/O). Two ways to use this client:
 - get_status(): one blocking read, HA runs it in its executor;
 - start() / stop(): a background thread keeps a connection open and
-  calls on_dps() each time the charger pushes new values.
+  calls on_dps() each time the charger pushes new values. Meanwhile,
+  send() hands it the values to write.
 """
 
 from collections.abc import Callable
 import json
 import logging
+import queue
 import threading
 import time
 from typing import Any
@@ -38,6 +40,13 @@ DP_STATUS = "109"
 STATUSES = ["sleep", "idle", "idleins", "working", "wait", "errorpause", "pause", "stop", "empty"]
 VEHICLE_CONNECTED_STATUSES = {"idleins", "working", "wait", "errorpause", "pause"}
 
+# Commands and settings (writable)
+DP_DO_CHARGE = "140"  # bool, start/stop. A command: the charger does not report it
+DP_CHARGE_CURRENT = "150"  # int, A
+DP_CHARGE_MODE = "151"  # JSON string: {"m": mode, "dt": ?, "ss": "01:00", "se": "07:25"}
+MODE_IMMEDIATE, MODE_SCHEDULED = 0, 2  # field "m". 1 was never seen: a countdown?
+DP_MAX_CURRENT = "152"  # int, A: ceiling of DP 150. We only read it
+
 
 def parse_metrics(dps: dict[str, Any]) -> dict[str, float]:
     """Decode DP 102 into real units. Missing values are left out."""
@@ -61,6 +70,15 @@ def parse_status(dps: dict[str, Any]) -> str | None:
     """DP 109 in lower case ("working"...), or None if missing or unknown."""
     status = str(dps.get(DP_STATUS, "")).lower()
     return status if status in STATUSES else None
+
+
+def parse_charge_mode(dps: dict[str, Any]) -> dict[str, Any]:
+    """Decode DP 151, or {} if it is missing or malformed."""
+    try:
+        mode = json.loads(dps[DP_CHARGE_MODE])
+    except (KeyError, TypeError, ValueError):
+        return {}
+    return mode if isinstance(mode, dict) else {}
 
 
 class DepowError(Exception):
@@ -94,6 +112,7 @@ class DepowClient:
         self._args = (device_id, host, local_key, float(version))
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._commands: queue.Queue[dict[str, Any]] = queue.Queue()
 
     def _new_device(self, persistent: bool) -> tinytuya.Device:
         device = tinytuya.Device(*self._args[:3], version=self._args[3])
@@ -131,11 +150,22 @@ class DepowClient:
             self._thread.join(timeout=TIMEOUT * 2)
             self._thread = None
 
+    def send(self, dps: dict[str, Any]) -> None:
+        """Queue values to write, e.g. {"150": 16}. Returns at once.
+
+        Only the thread uses the connection: it sends them at its next
+        loop, so within RECEIVE_TIMEOUT or so.
+        """
+        self._commands.put(dps)
+
     def _run(self, on_dps: Callable, on_error: Callable) -> None:
         """Connect, listen, and reconnect after a failure, until stop()."""
         backoff = MIN_BACKOFF
         while not self._stop.is_set():
             device = self._new_device(persistent=True)
+            # Forget commands left from a lost connection: starting a charge
+            # minutes after the click would be a nasty surprise.
+            self._commands = queue.Queue()
             try:
                 # First a full status: it tells us the connection works
                 on_dps(_check(device.status()).get("dps", {}))
@@ -160,6 +190,9 @@ class DepowClient:
         last_status = last_heartbeat = time.monotonic()
 
         while not self._stop.is_set():
+            if self._send_commands(device):
+                last_status = -STATUS_INTERVAL  # forces a full status below: read the result back
+
             message = device.receive()  # None after RECEIVE_TIMEOUT if nothing came
             if message:
                 if str(message.get("Err")) in (str(tinytuya.ERR_PAYLOAD), str(tinytuya.ERR_JSON)):
@@ -178,3 +211,13 @@ class DepowClient:
             elif now - last_heartbeat >= HEARTBEAT_INTERVAL:
                 _check(device.heartbeat(nowait=True) or {})
                 last_heartbeat = now
+
+    def _send_commands(self, device: tinytuya.Device) -> bool:
+        """Write everything in the queue. True if something was sent."""
+        sent = False
+        while not self._commands.empty():
+            dps = self._commands.get()
+            _LOGGER.debug("Sending: %s", dps)
+            _check(device.set_multiple_values(dps, nowait=True) or {})
+            sent = True
+        return sent

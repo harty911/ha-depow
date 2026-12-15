@@ -16,6 +16,25 @@
       "vehicle_connected": {
         "default": "mdi:ev-plug-type2"
       }
+    },
+    "switch": {
+      "charging": {
+        "default": "mdi:ev-station"
+      },
+      "scheduled": {
+        "default": "mdi:calendar-clock",
+        "state": {
+          "off": "mdi:calendar-remove"
+        }
+      }
+    },
+    "time": {
+      "schedule_start": {
+        "default": "mdi:clock-start"
+      },
+      "schedule_end": {
+        "default": "mdi:clock-end"
+      }
     }
   }
 }

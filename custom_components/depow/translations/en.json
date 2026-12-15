@@ -54,6 +54,35 @@
       "vehicle_connected": {
         "name": "Vehicle connected"
       }
+    },
+    "switch": {
+      "charging": {
+        "name": "Charging"
+      },
+      "scheduled": {
+        "name": "Scheduled charging"
+      }
+    },
+    "number": {
+      "charge_current": {
+        "name": "Charging current"
+      }
+    },
+    "time": {
+      "schedule_start": {
+        "name": "Schedule start"
+      },
+      "schedule_end": {
+        "name": "Schedule end"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "The charger is not connected."
+    },
+    "charge_mode_unknown": {
+      "message": "The charger has not sent its charging mode yet. Try again in a moment."
     }
   }
 }

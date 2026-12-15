@@ -5,15 +5,23 @@ the client's thread receives them and hands them to the coordinator,
 which has no update interval anymore.
 """
 
+import json
 import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryError
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import CannotConnect, DepowClient, DepowError, InvalidAuth
+from .api import (
+    DP_CHARGE_MODE,
+    CannotConnect,
+    DepowClient,
+    DepowError,
+    InvalidAuth,
+    parse_charge_mode,
+)
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,6 +67,34 @@ class DepowCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_stop(self) -> None:
         self._listening = False
         await self.hass.async_add_executor_job(self.client.stop)  # stop() blocks
+
+    # --- Write to the charger (called by the entities) -------------------------
+
+    @callback
+    def send_command(self, dps: dict[str, Any]) -> None:
+        """Send DPs that the charger never reports back (start/stop)."""
+        if not self.last_update_success:
+            # The user sees this message, translated ("exceptions" in translations/*.json)
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_connected")
+        self.client.send(dps)
+
+    @callback
+    def send_setting(self, dps: dict[str, Any]) -> None:
+        """Send DPs, and show the new values without waiting for the charger.
+
+        This is an "optimistic" update: if the charger refuses a value, the
+        full status that the client asks for after each write corrects it.
+        """
+        self.send_command(dps)
+        self._handle_dps(dps)
+
+    @callback
+    def change_charge_mode(self, **changes: Any) -> None:
+        """DP 151 is one JSON document: change some fields, send it whole."""
+        mode = parse_charge_mode(self.data)
+        if not mode:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="charge_mode_unknown")
+        self.send_setting({DP_CHARGE_MODE: json.dumps({**mode, **changes}, separators=(",", ":"))})
 
     # --- Called FROM THE CLIENT'S THREAD: never touch HA from here -----------
     # call_soon_threadsafe() asks the event loop to run the function itself.

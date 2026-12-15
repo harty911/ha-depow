@@ -54,6 +54,35 @@
       "vehicle_connected": {
         "name": "Véhicule branché"
       }
+    },
+    "switch": {
+      "charging": {
+        "name": "Charge"
+      },
+      "scheduled": {
+        "name": "Charge programmée"
+      }
+    },
+    "number": {
+      "charge_current": {
+        "name": "Courant de charge"
+      }
+    },
+    "time": {
+      "schedule_start": {
+        "name": "Début de la plage"
+      },
+      "schedule_end": {
+        "name": "Fin de la plage"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "La borne n'est pas connectée."
+    },
+    "charge_mode_unknown": {
+      "message": "La borne n'a pas encore envoyé son mode de charge. Réessayez dans un instant."
     }
   }
 }
