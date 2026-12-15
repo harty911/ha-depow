@@ -45,7 +45,6 @@ DP_DO_CHARGE = "140"  # bool, start/stop. A command: the charger does not report
 DP_CHARGE_CURRENT = "150"  # int, A
 DP_CHARGE_MODE = "151"  # JSON string: {"m": mode, "dt": ?, "ss": "01:00", "se": "07:25"}
 MODE_IMMEDIATE, MODE_SCHEDULED = 0, 2  # field "m". 1 was never seen: a countdown?
-DP_MAX_CURRENT = "152"  # int, A: ceiling of DP 150. We only read it
 
 
 def parse_metrics(dps: dict[str, Any]) -> dict[str, float]:

@@ -9,7 +9,7 @@ from homeassistant.const import UnitOfElectricCurrent
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .api import DP_CHARGE_CURRENT, DP_MAX_CURRENT
+from .api import DP_CHARGE_CURRENT
 from .coordinator import DepowConfigEntry
 from .entity import DepowEntity
 
@@ -19,6 +19,7 @@ CHARGE_CURRENT = NumberEntityDescription(
     device_class=NumberDeviceClass.CURRENT,
     native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
     native_min_value=6,
+    native_max_value=32,
     native_step=1,
 )
 
@@ -35,11 +36,6 @@ class DepowChargeCurrentNumber(DepowEntity, NumberEntity):
     @property
     def native_value(self) -> int | None:
         return self.coordinator.data.get(DP_CHARGE_CURRENT)
-
-    @property
-    def native_max_value(self) -> float:
-        """The ceiling configured in the charger. HA refuses any value above it."""
-        return self.coordinator.data.get(DP_MAX_CURRENT, 32)
 
     async def async_set_native_value(self, value: float) -> None:
         self.coordinator.send_setting({DP_CHARGE_CURRENT: int(value)})

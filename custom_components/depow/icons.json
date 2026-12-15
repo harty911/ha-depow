@@ -22,10 +22,7 @@
         "default": "mdi:ev-station"
       },
       "scheduled": {
-        "default": "mdi:calendar-clock",
-        "state": {
-          "off": "mdi:calendar-remove"
-        }
+        "default": "mdi:clock-outline"
       }
     },
     "time": {
