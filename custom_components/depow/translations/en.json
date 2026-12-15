@@ -16,6 +16,28 @@
           "local_key": "16 characters, given by `python -m tinytuya wizard` (devices.json).",
           "protocol_version": "3.5 for the Depow charger."
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Depow",
+        "description": "Change how Home Assistant reaches the device. Its entities and history are kept.",
+        "data": {
+          "host": "IP address",
+          "protocol_version": "Protocol version"
+        },
+        "data_description": {
+          "host": "Give the device a fixed IP address (DHCP reservation) in your router.",
+          "protocol_version": "3.5 for the Depow charger."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New local key for Depow",
+        "description": "The device refuses the local key. It changes each time the device is paired again in the Smart Life app.",
+        "data": {
+          "local_key": "Local key"
+        },
+        "data_description": {
+          "local_key": "16 characters, given by `python -m tinytuya wizard` (devices.json)."
+        }
       }
     },
     "error": {

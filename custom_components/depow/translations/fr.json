@@ -16,6 +16,28 @@
           "local_key": "16 caractères, donnée par `python -m tinytuya wizard` (devices.json).",
           "protocol_version": "3.5 pour la borne Depow."
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer Depow",
+        "description": "Modifiez la façon dont Home Assistant joint l'appareil. Ses entités et leur historique sont conservés.",
+        "data": {
+          "host": "Adresse IP",
+          "protocol_version": "Version du protocole"
+        },
+        "data_description": {
+          "host": "Fixez l'adresse IP de l'appareil (bail DHCP) sur votre box ou votre routeur.",
+          "protocol_version": "3.5 pour la borne Depow."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Nouvelle local key pour Depow",
+        "description": "L'appareil refuse la local key. Elle change à chaque nouvel appairage dans l'application Smart Life.",
+        "data": {
+          "local_key": "Local key"
+        },
+        "data_description": {
+          "local_key": "16 caractères, donnée par `python -m tinytuya wizard` (devices.json)."
+        }
       }
     },
     "error": {

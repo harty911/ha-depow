@@ -11,7 +11,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
@@ -49,14 +49,15 @@ class DepowCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Only used for the first refresh, before the thread starts."""
         if self._listening:
             # e.g. the "Update entity" action: the thread already keeps the data
-            # fresh, and the charger would refuse a second connection anyway.
+            # fresh, no need for a second connection.
             return self.data
         try:
             return await self.hass.async_add_executor_job(self.client.get_status)
         except CannotConnect as err:
             raise UpdateFailed(f"Charger not reachable: {err}") from err
         except InvalidAuth as err:
-            raise ConfigEntryError(f"Wrong local key or protocol version: {err}") from err
+            # HA starts the "reauth" step of our config flow
+            raise ConfigEntryAuthFailed(f"Wrong local key or protocol version: {err}") from err
 
     # --- Start / stop the client's thread ------------------------------------
 
@@ -117,3 +118,6 @@ class DepowCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _handle_error(self, err: DepowError) -> None:
         # Entities become unavailable; HA logs the error once, and "recovered" later
         self.async_set_update_error(err)
+        if isinstance(err, InvalidAuth):
+            # The key changed while we were running: ask the user for the new one
+            self.config_entry.async_start_reauth(self.hass)
