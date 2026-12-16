@@ -1,13 +1,16 @@
-"""Depow integration: start and stop a config entry."""
+"""Depow integration: load the card once, then start and stop each config entry."""
 
 import logging
 
 from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
 from .api import DepowClient
-from .const import CONF_DEVICE_ID, CONF_LOCAL_KEY, CONF_LOG_EXCHANGES, CONF_PROTOCOL_VERSION
+from .const import CONF_DEVICE_ID, CONF_LOCAL_KEY, CONF_LOG_EXCHANGES, CONF_PROTOCOL_VERSION, DOMAIN
 from .coordinator import DepowConfigEntry, DepowCoordinator
+from .frontend import async_register_card
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -19,6 +22,15 @@ PLATFORMS = [
     Platform.SWITCH,
     Platform.TIME,
 ]
+
+# Nothing to write in configuration.yaml
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Called ONCE, before the entries: for what all the chargers share."""
+    await async_register_card(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DepowConfigEntry) -> bool:

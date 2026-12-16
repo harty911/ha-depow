@@ -46,6 +46,12 @@ If the charger gets a new IP address, use *Reconfigure*. If you pair it again in
 - Commands can take a few seconds to reach the charger.
 - Tested on a single charger, on one phase, with firmware 2.6.0. Measurements of phases L2 and L3 are not exposed yet.
 
+## Dashboard card
+
+The integration comes with a card: edit a dashboard, choose *Add card*, then search for **Depow**. It shows the state of the charger, the power, and the actual current next to its setpoint, which you can change.
+
+In YAML: `type: custom:depow-card`. With several chargers, pick one with the `device` option.
+
 ## Reporting a problem
 
 Open an [issue](https://github.com/harty911/ha-depow/issues) and attach the diagnostics file (*Depow → ⋮ → Download diagnostics*). The local key and the device ID are removed from it.
