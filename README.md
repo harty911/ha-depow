@@ -53,3 +53,7 @@ Open an [issue](https://github.com/harty911/ha-depow/issues) and attach the diag
 To see the messages exchanged with the charger in the logs, turn on the option under *Depow → Configure*.
 
 **Never share debug logs of `tinytuya`**: they can contain your local key and your Tuya credentials.
+
+## License
+
+[MIT](LICENSE)
