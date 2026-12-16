@@ -91,6 +91,19 @@
       "not_depow_device": "This is not a Depow device."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Depow options",
+        "data": {
+          "log_exchanges": "Log the exchanges with the device"
+        },
+        "data_description": {
+          "log_exchanges": "One line in Home Assistant's log for each message sent or received. Useful to investigate a problem; about one line per second while charging."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "status": {

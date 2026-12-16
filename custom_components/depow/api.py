@@ -107,8 +107,17 @@ def _check(result: Any) -> dict[str, Any]:
 class DepowClient:
     """One charger, reached on the local network."""
 
-    def __init__(self, host: str, device_id: str, local_key: str, version: str) -> None:
+    def __init__(
+        self,
+        host: str,
+        device_id: str,
+        local_key: str,
+        version: str,
+        exchange_logger: logging.Logger = _LOGGER,
+    ) -> None:
+        """`exchange_logger` gets one debug line per message sent or received."""
         self._args = (device_id, host, local_key, float(version))
+        self._exchanges = exchange_logger
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._commands: queue.Queue[dict[str, Any]] = queue.Queue()
@@ -199,12 +208,13 @@ class DepowClient:
                     continue
                 dps = _check(message).get("dps")
                 if dps:
-                    _LOGGER.debug("Pushed: %s", dps)
+                    self._exchanges.debug("Received: %s", dps)
                     on_dps(dps)  # only the DPs that changed
 
             # With nowait=True, these return None, or an error if the send failed
             now = time.monotonic()
             if now - last_status >= STATUS_INTERVAL:
+                self._exchanges.debug("Sent: full status request")
                 _check(device.status(nowait=True) or {})  # the answer arrives through receive()
                 last_status = last_heartbeat = now
             elif now - last_heartbeat >= HEARTBEAT_INTERVAL:
@@ -216,7 +226,7 @@ class DepowClient:
         sent = False
         while not self._commands.empty():
             dps = self._commands.get()
-            _LOGGER.debug("Sending: %s", dps)
+            self._exchanges.debug("Sent: %s", dps)
             _check(device.set_multiple_values(dps, nowait=True) or {})
             sent = True
         return sent

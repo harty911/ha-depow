@@ -9,6 +9,7 @@
                     entry <----------------------+
 
     reconfigure and reauth: for an entry that already exists
+    options flow: its preferences ("Configure" button)
 """
 
 import asyncio
@@ -18,8 +19,15 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import CONF_HOST
+from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
@@ -36,6 +44,7 @@ from .cloud import REGIONS, CloudError, fetch_local_key
 from .const import (
     CONF_DEVICE_ID,
     CONF_LOCAL_KEY,
+    CONF_LOG_EXCHANGES,
     CONF_PROTOCOL_VERSION,
     DEFAULT_PROTOCOL_VERSION,
     DOMAIN,
@@ -69,6 +78,7 @@ RECONFIGURE_SCHEMA = vol.Schema(
         vol.Required(CONF_PROTOCOL_VERSION): VERSION_SELECTOR,
     }
 )
+OPTIONS_SCHEMA = vol.Schema({vol.Required(CONF_LOG_EXCHANGES, default=False): bool})
 REAUTH_SCHEMA = vol.Schema({vol.Optional(CONF_LOCAL_KEY): PASSWORD_SELECTOR})
 CLOUD_SCHEMA = vol.Schema(
     {
@@ -95,6 +105,12 @@ class DepowConfigFlow(ConfigFlow, domain=DOMAIN):
         self._scan_task: asyncio.Task[list[DiscoveredDevice]] | None = None
         self._devices: dict[str, DiscoveredDevice] = {}
         self._suggested: dict[str, Any] = {}
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlowWithReload:
+        """Its presence adds the "Configure" button to the entry."""
+        return DepowOptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The "user" step: the one HA starts when you click Add.
@@ -279,3 +295,19 @@ class DepowConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.exception("Unexpected error while testing the connection")
             return {"base": "unknown"}
         return {}
+
+
+class DepowOptionsFlow(OptionsFlowWithReload):
+    """Preferences: saved in entry.options, apart from entry.data.
+
+    "WithReload": HA reloads the entry after a change, so async_setup_entry
+    reads the new options.
+    """
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)  # here, it saves the options
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(OPTIONS_SCHEMA, self.config_entry.options),
+        )

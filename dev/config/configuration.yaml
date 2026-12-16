@@ -3,8 +3,8 @@
 # HA's base integrations (frontend, history, etc.)
 default_config:
 
-# Logs: everything at warning, except our integration at debug
+# Logs: everything at warning, except our integration at info
 logger:
   default: warning
   logs:
-    custom_components.depow: debug
+    custom_components.depow: info

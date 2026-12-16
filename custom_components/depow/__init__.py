@@ -6,7 +6,7 @@ from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
 
 from .api import DepowClient
-from .const import CONF_DEVICE_ID, CONF_LOCAL_KEY, CONF_PROTOCOL_VERSION
+from .const import CONF_DEVICE_ID, CONF_LOCAL_KEY, CONF_LOG_EXCHANGES, CONF_PROTOCOL_VERSION
 from .coordinator import DepowConfigEntry, DepowCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,11 +28,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: DepowConfigEntry) -> boo
     the config flow creates a new entry.
     `entry.data` holds what the form saved.
     """
+    # One logger per entry, so that the option of one charger does not affect another.
+    # NOTSET: no level of its own, it follows the level of the integration.
+    exchange_logger = logging.getLogger(f"{__name__}.exchanges.{entry.entry_id}")
+    exchange_logger.setLevel(logging.DEBUG if entry.options.get(CONF_LOG_EXCHANGES) else logging.NOTSET)
+
     client = DepowClient(
         entry.data[CONF_HOST],
         entry.data[CONF_DEVICE_ID],
         entry.data[CONF_LOCAL_KEY],
         entry.data[CONF_PROTOCOL_VERSION],
+        exchange_logger,
     )
     coordinator = DepowCoordinator(hass, entry, client)
 
