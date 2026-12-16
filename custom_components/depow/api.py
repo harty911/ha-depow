@@ -32,7 +32,7 @@ HEARTBEAT_INTERVAL = 10  # seconds, keeps the connection alive
 STATUS_INTERVAL = 300  # seconds, full status now and then, in case a push was missed
 MIN_BACKOFF, MAX_BACKOFF = 5, 60  # seconds before reconnecting, doubled on each failure
 
-# Data point holding the measurements, as a JSON string (see findings/DEPOW.md):
+# Data point holding the measurements, as a JSON string:
 # {"L1":[V*10, A*10, kW*10], "L2":..., "L3":..., "t": °C*10, "p": kW*10, "d": s, "e": kWh*10}
 DP_METRICS = "102"
 # Readable state of the charger

@@ -1,8 +1,7 @@
 """The coordinator: holds the charger's data and notifies the entities.
 
-Step 6 polled the charger every 30 s. Now the charger PUSHES its changes:
-the client's thread receives them and hands them to the coordinator,
-which has no update interval anymore.
+No polling: the charger PUSHES its changes.
+The client's thread receives them and hands them to the coordinator.
 """
 
 import json

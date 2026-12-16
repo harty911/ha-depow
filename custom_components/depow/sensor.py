@@ -33,7 +33,7 @@ class DepowSensorDescription(SensorEntityDescription):
 
 
 # One line per sensor: no class to write for each one.
-# `key` makes the unique_id: never change it (temperature and power keep step 5-6 ids).
+# `key` makes the unique_id: never change it.
 SENSORS = [
     DepowSensorDescription(
         key="status",

@@ -42,7 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DepowConfigEntry) -> boo
     )
     coordinator = DepowCoordinator(hass, entry, client)
 
-    # First read, before creating the entities. Replaces our try/except of step 4:
+    # First read, before creating the entities. Errors decide what HA does next:
     # UpdateFailed -> ConfigEntryNotReady (retry), ConfigEntryAuthFailed -> reauth.
     await coordinator.async_config_entry_first_refresh()
     _LOGGER.debug("First status of '%s': %s", entry.title, coordinator.data)
