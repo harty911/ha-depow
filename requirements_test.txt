@@ -1,0 +1,6 @@
+# This package installs the matching Home Assistant version (2026.10.4)
+pytest-homeassistant-custom-component==0.13.375
+# The version that this Home Assistant expects: our card depends on "frontend"
+home-assistant-frontend==20260930.5
+# Same version as in manifest.json
+tinytuya==1.21.2

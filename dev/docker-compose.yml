@@ -12,3 +12,19 @@ services:
       - "8123:8123"
     environment:
       - TZ=Europe/Paris
+
+  # Tests: docker compose -f dev/docker-compose.yml run --rm tests
+  tests:
+    profiles: [tests] # not started by "up"
+    build:
+      context: ..
+      dockerfile_inline: |
+        FROM python:3.14-slim
+        COPY requirements_test.txt /tmp/
+        RUN pip install --no-cache-dir -r /tmp/requirements_test.txt
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+    volumes:
+      - ..:/work
+    working_dir: /work
+    command: pytest -p no:cacheprovider --cov=custom_components/depow --cov-report=term-missing

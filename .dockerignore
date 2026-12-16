@@ -1,0 +1,3 @@
+# The test image only needs this file: never send findings/ (secrets) to Docker
+*
+!requirements_test.txt

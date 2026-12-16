@@ -60,6 +60,17 @@ To see the messages exchanged with the charger in the logs, turn on the option u
 
 **Never share debug logs of `tinytuya`**: they can contain your local key and your Tuya credentials.
 
+## Development
+
+Docker is the only requirement.
+
+```
+docker compose -f dev/docker-compose.yml run --rm tests   # run the tests
+docker compose -f dev/docker-compose.yml up -d            # Home Assistant on http://localhost:8123
+```
+
+The tests use a simulated charger: they never send anything to a real one.
+
 ## License
 
 [MIT](LICENSE)
