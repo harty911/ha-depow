@@ -1,0 +1,60 @@
+# Runs on GitHub's servers after each push. The result shows up in the "Actions" tab.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1" # every Monday: Home Assistant and HACS change their rules
+  workflow_dispatch: # adds a "Run" button
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - run: pip install -r requirements_test.txt
+      - run: pytest --cov=custom_components/depow
+
+  hassfest: # the official Home Assistant validator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs: # can HACS install this repository?
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+
+  release: # only for a tag: v0.1.0 -> release "v0.1.0", which HACS offers as an update
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, hassfest]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must match the version in manifest.json
+        run: |
+          version="v$(jq -r .version custom_components/depow/manifest.json)"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::manifest.json says $version, the tag says $GITHUB_REF_NAME"
+            exit 1
+          fi
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

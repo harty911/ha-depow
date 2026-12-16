@@ -1,5 +1,7 @@
 # Depow for Home Assistant
 
+[![CI](https://github.com/harty911/ha-depow/actions/workflows/ci.yml/badge.svg)](https://github.com/harty911/ha-depow/actions/workflows/ci.yml)
+
 Control a Depow EV charger from Home Assistant, **over your local network**. The charger is a Tuya device ("dé EV Charger"), but once it is added, this integration no longer uses the Tuya cloud.
 
 > Unofficial project, not affiliated with Depow or Tuya. It controls high-power equipment: use it at your own risk.
@@ -71,6 +73,8 @@ docker compose -f dev/docker-compose.yml up -d            # Home Assistant on ht
 
 The tests use a simulated charger: they never send anything to a real one.
 
+To publish a version, set it in `manifest.json`, commit, then push the matching tag (`v0.1.0` for `0.1.0`). The CI runs the tests and creates the release.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) for the code. The Depow logo belongs to its owner and is only used to identify the product.
