@@ -1,0 +1,15 @@
+# Release helper, like "npm version":
+#   uvx bump-my-version bump patch   (or minor / major)
+#   git push --follow-tags
+# It updates the version below and in manifest.json, then commits and tags.
+[tool.bumpversion]
+current_version = "0.1.0"
+commit = true
+tag = true
+tag_name = "v{new_version}"
+message = "Release v{new_version}"
+
+[[tool.bumpversion.files]]
+filename = "custom_components/depow/manifest.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'

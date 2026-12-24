@@ -73,7 +73,18 @@ docker compose -f dev/docker-compose.yml up -d            # Home Assistant on ht
 
 The tests use a simulated charger: they never send anything to a real one.
 
-To publish a version, set it in `manifest.json`, commit, then push the matching tag (`v0.1.0` for `0.1.0`). The CI runs the tests and creates the release.
+### Publishing a version
+
+Requires [uv](https://docs.astral.sh/uv/), with everything committed:
+
+```
+uvx bump-my-version bump patch   # 0.1.0 -> 0.1.1; or minor, or major
+git push --follow-tags
+```
+
+The first command sets the new version in `manifest.json` and `.bumpversion.toml`, commits, and creates the tag `v0.1.1`. Pushing the tag makes the CI run the tests and create the GitHub release, which HACS then offers as an update.
+
+To see what would change first, without touching anything: `uvx bump-my-version bump patch --dry-run -v`.
 
 ## License
 
