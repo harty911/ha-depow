@@ -77,17 +77,31 @@ async def test_schedule_keeps_other_fields(hass: HomeAssistant, charger, running
     assert json.loads(charger.dps["151"]) == {"m": 0, "dt": 0, "ss": "02:30", "se": "07:25"}
 
 
-@pytest.fixture
-def fast_retry(monkeypatch) -> None:
-    """Reconnect after 0.1 s instead of 5."""
-    monkeypatch.setattr("custom_components.depow.api.MIN_BACKOFF", 0.1)
-
-
 # fast_retry comes before running: the thread reads the delay when it starts
 async def test_connection_lost_and_back(hass: HomeAssistant, charger, fast_retry, running) -> None:
     charger.online = False
     await wait_for(hass, lambda: hass.states.get(CURRENT).state == "unavailable")
     charger.online = True
+    await wait_for(hass, lambda: hass.states.get(CURRENT).state == "20")
+
+
+async def test_key_glitch_does_not_ask_for_a_key(hass: HomeAssistant, charger, fast_retry, running) -> None:
+    """A failed session key negotiation looks like a wrong key: retry, no reauth."""
+    good_key = charger.local_key
+    charger.local_key = "another_key"  # the charger now answers 914
+    await wait_for(hass, lambda: hass.states.get(CURRENT).state == "unavailable")
+    charger.local_key = good_key
+    await wait_for(hass, lambda: hass.states.get(CURRENT).state == "20")
+    assert not hass.config_entries.flow.async_progress()
+
+
+async def test_key_refused_for_good(hass: HomeAssistant, charger, fast_retry, monkeypatch, running) -> None:
+    """Refused again and again: ask for a key, but keep trying meanwhile."""
+    monkeypatch.setattr("custom_components.depow.api.AUTH_FAILURES_BEFORE_REAUTH", 3)
+    good_key = charger.local_key
+    charger.local_key = "another_key"
+    await wait_for(hass, lambda: [flow["context"]["source"] for flow in hass.config_entries.flow.async_progress()] == ["reauth"])
+    charger.local_key = good_key
     await wait_for(hass, lambda: hass.states.get(CURRENT).state == "20")
 
 

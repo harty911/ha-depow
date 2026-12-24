@@ -118,5 +118,5 @@ class DepowCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Entities become unavailable; HA logs the error once, and "recovered" later
         self.async_set_update_error(err)
         if isinstance(err, InvalidAuth):
-            # The key changed while we were running: ask the user for the new one
+            # Refused many times in a row (see api.py): ask the user for the new key
             self.config_entry.async_start_reauth(self.hass)

@@ -31,6 +31,10 @@ RECEIVE_TIMEOUT = 2
 HEARTBEAT_INTERVAL = 10  # seconds, keeps the connection alive
 STATUS_INTERVAL = 300  # seconds, full status now and then, in case a push was missed
 MIN_BACKOFF, MAX_BACKOFF = 5, 60  # seconds before reconnecting, doubled on each failure
+# tinytuya also reports a failed session key negotiation (protocol 3.4+) as
+# "check device key or version", e.g. after a Wi-Fi glitch. So the key is only
+# deemed wrong after this many failures in a row (about 8 minutes with the backoff).
+AUTH_FAILURES_BEFORE_REAUTH = 10
 
 # Data point holding the measurements, as a JSON string:
 # {"L1":[V*10, A*10, kW*10], "L2":..., "L3":..., "t": °C*10, "p": kW*10, "d": s, "e": kWh*10}
@@ -167,8 +171,12 @@ class DepowClient:
         self._commands.put(dps)
 
     def _run(self, on_dps: Callable, on_error: Callable) -> None:
-        """Connect, listen, and reconnect after a failure, until stop()."""
+        """Connect, listen, and reconnect after any failure, until stop().
+
+        Never gives up: on_error() reports the failure, the thread retries.
+        """
         backoff = MIN_BACKOFF
+        auth_failures = 0  # in a row
         while not self._stop.is_set():
             device = self._new_device(persistent=True)
             # Forget commands left from a lost connection: starting a charge
@@ -178,10 +186,17 @@ class DepowClient:
                 # First a full status: it tells us the connection works
                 on_dps(_check(device.status()).get("dps", {}))
                 backoff = MIN_BACKOFF
+                auth_failures = 0
                 self._listen(device, on_dps)
             except InvalidAuth as err:
-                on_error(err)
-                return  # reconnecting cannot help: a new key is needed
+                auth_failures += 1
+                if auth_failures < AUTH_FAILURES_BEFORE_REAUTH:
+                    # Most likely a glitch: report it as a lost connection
+                    _LOGGER.warning("Key or version refused (%d in a row), retrying: %s", auth_failures, err)
+                    on_error(CannotConnect(str(err)))
+                else:
+                    # Keep retrying anyway: if it was a glitch, it comes back by itself
+                    on_error(err)
             except CannotConnect as err:
                 _LOGGER.debug("Connection lost: %s", err)
                 on_error(err)

@@ -118,7 +118,10 @@ async def test_reconfigure(hass: HomeAssistant, charger, running) -> None:
     assert running.data == {**ENTRY_DATA, "host": "192.0.2.77"}
 
 
-async def test_new_local_key_while_running(hass: HomeAssistant, charger, running) -> None:
+# fast_retry comes before running: the thread reads the delay when it starts
+async def test_new_local_key_while_running(hass: HomeAssistant, charger, fast_retry, monkeypatch, running) -> None:
+    # The key is deemed wrong only after a few refusals in a row (see api.py)
+    monkeypatch.setattr("custom_components.depow.api.AUTH_FAILURES_BEFORE_REAUTH", 3)
     charger.local_key = "a_new_key"
     flows = hass.config_entries.flow.async_progress
     await wait_for(hass, lambda: len(flows()) == 1)  # HA asks for the key by itself

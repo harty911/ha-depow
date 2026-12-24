@@ -115,6 +115,12 @@ def entry(hass: HomeAssistant) -> MockConfigEntry:
 
 
 @pytest.fixture
+def fast_retry(monkeypatch) -> None:
+    """Reconnect after 0.1 s instead of 5."""
+    monkeypatch.setattr("custom_components.depow.api.MIN_BACKOFF", 0.1)
+
+
+@pytest.fixture
 async def running(hass: HomeAssistant, charger: FakeCharger, entry: MockConfigEntry):
     """The same entry, started, then stopped after the test."""
     assert await hass.config_entries.async_setup(entry.entry_id)
