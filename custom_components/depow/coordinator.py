@@ -12,8 +12,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util.hass_dict import HassKey
 
 from .api import (
+    AUTH_FAILURES_BEFORE_REAUTH,
     DP_CHARGE_MODE,
     CannotConnect,
     DepowClient,
@@ -28,6 +30,10 @@ _LOGGER = logging.getLogger(__name__)
 # Declared here (not in __init__.py) so that every file can import it
 # without a circular import.
 type DepowConfigEntry = ConfigEntry[DepowCoordinator]
+
+# Key refusals at startup, per entry. Kept in hass.data, not in the coordinator:
+# each setup retry of HA builds a new coordinator.
+STARTUP_AUTH_FAILURES: HassKey[dict[str, int]] = HassKey(f"{DOMAIN}_startup_auth_failures")
 
 
 class DepowCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -50,13 +56,21 @@ class DepowCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # e.g. the "Update entity" action: the thread already keeps the data
             # fresh, no need for a second connection.
             return self.data
+        failures = self.hass.data.setdefault(STARTUP_AUTH_FAILURES, {})
+        entry_id = self.config_entry.entry_id
         try:
-            return await self.hass.async_add_executor_job(self.client.get_status)
+            dps = await self.hass.async_add_executor_job(self.client.get_status)
         except CannotConnect as err:
             raise UpdateFailed(f"Charger not reachable: {err}") from err
         except InvalidAuth as err:
+            # Often a glitch, not a wrong key (see api.py): let HA retry the setup
+            failures[entry_id] = failures.get(entry_id, 0) + 1
+            if failures[entry_id] < AUTH_FAILURES_BEFORE_REAUTH:
+                raise UpdateFailed(f"Key or version refused ({failures[entry_id]} in a row): {err}") from err
             # HA starts the "reauth" step of our config flow
             raise ConfigEntryAuthFailed(f"Wrong local key or protocol version: {err}") from err
+        failures.pop(entry_id, None)
+        return dps
 
     # --- Start / stop the client's thread ------------------------------------
 

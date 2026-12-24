@@ -111,6 +111,31 @@ async def test_charger_off_at_startup(hass: HomeAssistant, charger, entry) -> No
     assert entry.state is ConfigEntryState.SETUP_RETRY  # HA will try again
 
 
+async def test_key_glitch_at_startup(hass: HomeAssistant, charger, entry) -> None:
+    """Key refused once at startup: HA retries the setup, without asking for a key."""
+    good_key = charger.local_key
+    charger.local_key = "another_key"
+    await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    charger.local_key = good_key
+    await hass.config_entries.async_reload(entry.entry_id)  # same as HA's next retry
+    assert entry.state is ConfigEntryState.LOADED
+    assert not hass.config_entries.flow.async_progress()
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_key_refused_at_every_startup(hass: HomeAssistant, charger, entry, monkeypatch) -> None:
+    monkeypatch.setattr("custom_components.depow.coordinator.AUTH_FAILURES_BEFORE_REAUTH", 3)
+    charger.local_key = "another_key"
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    await hass.config_entries.async_reload(entry.entry_id)  # 3rd refusal in a row
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert [flow["context"]["source"] for flow in hass.config_entries.flow.async_progress()] == ["reauth"]
+
+
 async def test_unload_stops_the_thread(hass: HomeAssistant, running) -> None:
     def is_alive() -> bool:
         return any(thread.name == "depow" for thread in threading.enumerate())
