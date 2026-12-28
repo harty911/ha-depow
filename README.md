@@ -75,7 +75,7 @@ The tests use a simulated charger: they never send anything to a real one.
 
 ### Publishing a version
 
-Requires [uv](https://docs.astral.sh/uv/), with everything committed:
+Requires [uv](https://docs.astral.sh/uv/). First add the new version to the [Changelog](#changelog), then commit everything:
 
 ```
 uvx bump-my-version bump patch   # 0.1.0 -> 0.1.1; or minor, or major
@@ -85,6 +85,16 @@ git push --follow-tags
 The first command sets the new version in `manifest.json` and `.bumpversion.toml`, commits, and creates the tag `v0.1.1`. Pushing the tag makes the CI run the tests and create the GitHub release, which HACS then offers as an update.
 
 To see what would change first, without touching anything: `uvx bump-my-version bump patch --dry-run -v`.
+
+## Changelog
+
+### 0.1.1 (2026-12-24)
+
+- Fixed: the integration could lose the charger for good, until Home Assistant was restarted, and ask for the local key although it had not changed. A brief network glitch can make the charger refuse the key once: the integration now keeps retrying, and only asks for a new key after about 8 minutes of refusals in a row. This applies both while running and at startup.
+
+### 0.1.0 (2026-12-16)
+
+- First release: local control and push updates, setup with network search and local key from the Tuya cloud, dashboard card, diagnostics.
 
 ## License
 
