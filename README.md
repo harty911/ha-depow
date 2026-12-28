@@ -88,6 +88,12 @@ To see what would change first, without touching anything: `uvx bump-my-version 
 
 ## Changelog
 
+### 0.1.2 (2026-12-28)
+
+- Fixed: the status could stay on "Paused" for hours while the car was charging (seen when the charge started as soon as the charger was powered on). The integration read the charger's text status, which does not follow every change. It now reads the numeric work state, and so do "Vehicle connected", "Charging" and the charge switch.
+- Added: the "Charge finished" state, and the protection codes (overcurrent, earth fault…) shown as "Paused (error)".
+- Changed: the "Stopped" state is now named "Charge finished", which is what the charger means by it.
+
 ### 0.1.1 (2026-12-24)
 
 - Fixed: the integration could lose the charger for good, until Home Assistant was restarted, and ask for the local key although it had not changed. A brief network glitch can make the charger refuse the key once: the integration now keeps retrying, and only asks for a new key after about 8 minutes of refusals in a row. This applies both while running and at startup.

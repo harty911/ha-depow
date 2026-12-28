@@ -17,6 +17,7 @@ const DRAWINGS = {
   idleins: "plugged",
   wait: "plugged",
   pause: "plugged",
+  stop: "plugged",
   errorpause: "plugged error",
 };
 

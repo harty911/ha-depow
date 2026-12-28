@@ -47,10 +47,29 @@ DP_STATUS_DEBUG = "109"
 # OUR names for the states, borrowed from DP 109 but not read from it: renaming one
 # would break history, automations, translations and the card. Never rename them.
 STATUSES = ["sleep", "idle", "idleins", "working", "wait", "errorpause", "pause", "stop", "empty"]
-VEHICLE_CONNECTED_STATUSES = {"idleins", "working", "wait", "errorpause", "pause"}
-# DP 101 code -> status. Only the codes seen on the real charger (findings/DEPOW.md):
-# an unknown code is logged once, to complete this table.
-WORK_STATES = {101: "idle", 200: "idleins", 202: "wait", 204: "pause", 300: "working"}
+VEHICLE_CONNECTED_STATUSES = {"idleins", "working", "wait", "errorpause", "pause", "stop"}
+# DP 101 code -> status. From the vendor's own table (shared in
+# github.com/lachand/EV_charger, discussion #113), checked on our charger for
+# 200, 202, 204 and 300. An unknown code is logged once, to complete this table.
+WORK_STATES = {
+    101: "sleep",
+    200: "idleins",  # vehicle plugged in
+    201: "stop",  # charge finished
+    202: "wait",  # waiting for the scheduled window
+    204: "pause",
+    300: "working",
+    # Protections: the charge is stopped on a fault
+    400: "errorpause",  # overcurrent
+    401: "errorpause",  # overvoltage
+    402: "errorpause",  # undervoltage
+    403: "errorpause",  # over-temperature
+    500: "errorpause",  # self-test failed
+    501: "errorpause",  # leakage current
+    502: "errorpause",  # relay fault
+    503: "errorpause",  # leakage self-test failed
+    504: "errorpause",  # control pilot fault
+    507: "errorpause",  # earth fault
+}
 _unknown_work_states: set[str] = set()
 
 # Commands and settings (writable)

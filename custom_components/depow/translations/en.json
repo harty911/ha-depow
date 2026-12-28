@@ -116,7 +116,7 @@
           "wait": "Waiting for schedule",
           "errorpause": "Paused (error)",
           "pause": "Paused",
-          "stop": "Stopped",
+          "stop": "Charge finished",
           "empty": "Empty"
         }
       },
