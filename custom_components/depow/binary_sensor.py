@@ -23,7 +23,7 @@ class DepowBinarySensorDescription(BinarySensorEntityDescription):
 
 
 def _status_in(statuses: set[str]) -> Callable[[dict[str, Any]], bool | None]:
-    """Build an is_on_fn: on when DP 109 is one of `statuses`."""
+    """Build an is_on_fn: on when the status (DP 101) is one of `statuses`."""
 
     def is_on(dps: dict[str, Any]) -> bool | None:
         status = parse_status(dps)

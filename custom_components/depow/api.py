@@ -39,10 +39,19 @@ AUTH_FAILURES_BEFORE_REAUTH = 10
 # Data point holding the measurements, as a JSON string:
 # {"L1":[V*10, A*10, kW*10], "L2":..., "L3":..., "t": °C*10, "p": kW*10, "d": s, "e": kWh*10}
 DP_METRICS = "102"
-# Readable state of the charger
-DP_STATUS = "109"
+# State of the charger, as a number. The source of truth.
+DP_WORK_STATE = "101"
+# The same state as text, named "debug" by the vendor. It can stay stale for hours
+# (seen: PAUSE while charging at 6 A): only kept for the diagnostics.
+DP_STATUS_DEBUG = "109"
+# OUR names for the states, borrowed from DP 109 but not read from it: renaming one
+# would break history, automations, translations and the card. Never rename them.
 STATUSES = ["sleep", "idle", "idleins", "working", "wait", "errorpause", "pause", "stop", "empty"]
 VEHICLE_CONNECTED_STATUSES = {"idleins", "working", "wait", "errorpause", "pause"}
+# DP 101 code -> status. Only the codes seen on the real charger (findings/DEPOW.md):
+# an unknown code is logged once, to complete this table.
+WORK_STATES = {101: "idle", 200: "idleins", 202: "wait", 204: "pause", 300: "working"}
+_unknown_work_states: set[str] = set()
 
 # Commands and settings (writable)
 DP_DO_CHARGE = "140"  # bool, start/stop. A command: the charger does not report it
@@ -70,9 +79,20 @@ def parse_metrics(dps: dict[str, Any]) -> dict[str, float]:
 
 
 def parse_status(dps: dict[str, Any]) -> str | None:
-    """DP 109 in lower case ("working"...), or None if missing or unknown."""
-    status = str(dps.get(DP_STATUS, "")).lower()
-    return status if status in STATUSES else None
+    """The status ("working"...) from DP 101, or None if missing or unknown."""
+    code = dps.get(DP_WORK_STATE)
+    if code is None:
+        return None
+    status = WORK_STATES.get(code) if isinstance(code, int) else None
+    if status is None and repr(code) not in _unknown_work_states:
+        _unknown_work_states.add(repr(code))  # repr: any value, even a list, fits in a set
+        _LOGGER.warning(
+            "Unknown work state code %s (DP %s says %s), please report it",
+            code,
+            DP_STATUS_DEBUG,
+            dps.get(DP_STATUS_DEBUG),
+        )
+    return status
 
 
 def parse_charge_mode(dps: dict[str, Any]) -> dict[str, Any]:

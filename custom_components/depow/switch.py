@@ -31,7 +31,7 @@ async def async_setup_entry(
 class DepowChargingSwitch(DepowEntity, SwitchEntity):
     @property
     def is_on(self) -> bool | None:
-        """The real state (DP 109), not the last command we sent."""
+        """The real state (DP 101), not the last command we sent."""
         status = parse_status(self.coordinator.data)
         return None if status is None else status == "working"
 

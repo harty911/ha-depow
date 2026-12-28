@@ -19,9 +19,14 @@ def test_bad_metrics(raw: dict) -> None:
     assert parse_metrics(raw) == {}
 
 
-@pytest.mark.parametrize(("raw", "expected"), [("WORKING", "working"), ("NEW_STATE", None), (None, None)])
-def test_status(raw: str | None, expected: str | None) -> None:
-    assert parse_status({"109": raw}) == expected
+@pytest.mark.parametrize(("raw", "expected"), [(300, "working"), (204, "pause"), (999, None), ("300", None), ([1], None), (None, None)])
+def test_status(raw, expected: str | None) -> None:
+    assert parse_status({"101": raw}) == expected
+
+
+def test_status_ignores_debug_dp() -> None:
+    """Seen for 6 h on the real charger: DP 109 stuck on PAUSE while charging at 6 A."""
+    assert parse_status({"101": 300, "109": "PAUSE"}) == "working"
 
 
 def test_charge_mode() -> None:

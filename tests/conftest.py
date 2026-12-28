@@ -39,6 +39,7 @@ class FakeCharger:
         self.refused: set[str] = set()  # DPs whose writes are ignored
         self.writes: list[dict[str, Any]] = []
         self.dps: dict[str, Any] = {
+            "101": 202,
             "102": '{"L1":[2110,92,19],"L2":[0,0,0],"L3":[0,0,0],"t":120,"p":19,"d":233950,"e":129}',
             "109": "WAIT",
             "150": 20,
@@ -81,6 +82,7 @@ class FakeDevice:
             if dp in self._charger.refused:
                 continue
             if dp == "140":  # start/stop is never reported, only its effect is
+                self._charger.dps["101"] = 300 if value else 204
                 self._charger.dps["109"] = "WORKING" if value else "PAUSE"
             else:
                 self._charger.dps[dp] = value
